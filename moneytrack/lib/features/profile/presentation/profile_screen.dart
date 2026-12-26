@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../app/router/app_router.dart';
 import '../../../core/security/biometric_service.dart';
 import '../../../core/security/secure_storage.dart';
 import 'auth_provider.dart';
@@ -39,6 +41,24 @@ class ProfileScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 32),
           const Divider(),
+          ListTile(
+            leading: const Icon(Icons.account_balance_wallet_outlined),
+            title: const Text('Akun Keuangan'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(Routes.accounts),
+          ),
+          ListTile(
+            leading: const Icon(Icons.category_outlined),
+            title: const Text('Kategori'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(Routes.categories),
+          ),
+          ListTile(
+            leading: const Icon(Icons.label_outline),
+            title: const Text('Tag'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(Routes.tags),
+          ),
           _BiometricTile(profileId: profile.id),
           ListTile(
             leading: const Icon(Icons.lock_outline),
