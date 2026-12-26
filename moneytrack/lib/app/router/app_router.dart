@@ -1,80 +1,31 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/dashboard/presentation/db_smoke_test_screen.dart';
+import '../../features/dashboard/presentation/placeholder_screen.dart';
+import '../../features/onboarding/presentation/welcome_screen.dart';
+import '../../features/onboarding/presentation/create_profile_screen.dart';
+import '../../features/onboarding/presentation/pin_setup_screen.dart';
+import '../../features/onboarding/presentation/pin_unlock_screen.dart';
+import '../../features/onboarding/presentation/splash_screen.dart';
+import '../../features/profile/presentation/auth_provider.dart';
+import '../../features/profile/presentation/auth_state.dart';
+import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/workspace/presentation/create_workspace_screen.dart';
 
-/// Semua definisi route aplikasi.
-///
-/// Blueprint §6: 5 tab utama → Home, Transactions, Budget, Reports, Profile.
-final appRouter = GoRouter(
-  initialLocation: Routes.home,
-  routes: [
-    StatefulShellRoute.indexedStack(
-      builder: (context, state, navigationShell) =>
-          AppShell(navigationShell: navigationShell),
-      branches: [
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: Routes.home,
-              // SEMENTARA untuk smoke test. Setelah test berhasil,
-              // kembalikan ke PlaceholderScreen (lihat catatan di bawah).
-              builder: (context, state) => const DbSmokeTestScreen(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: Routes.transactions,
-              builder: (context, state) => const PlaceholderScreen(
-                title: 'Transaksi',
-                icon: Icons.receipt_long,
-              ),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: Routes.budget,
-              builder: (context, state) => const PlaceholderScreen(
-                title: 'Anggaran',
-                icon: Icons.pie_chart,
-              ),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: Routes.reports,
-              builder: (context, state) => const PlaceholderScreen(
-                title: 'Laporan',
-                icon: Icons.bar_chart,
-              ),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: Routes.profile,
-              builder: (context, state) => const PlaceholderScreen(
-                title: 'Profil',
-                icon: Icons.person,
-              ),
-            ),
-          ],
-        ),
-      ],
-    ),
-  ],
-);
+// ============================================================
+// ROUTES
+// ============================================================
 
-/// Konstanta path route.
 class Routes {
   Routes._();
+
+  static const String splash = '/';
+  static const String welcome = '/welcome';
+  static const String createProfile = '/profile/create';
+  static const String pinSetup = '/pin-setup';
+  static const String pinUnlock = '/pin-unlock';
+  static const String createWorkspace = '/workspace/create';
 
   static const String home = '/home';
   static const String transactions = '/transactions';
@@ -83,11 +34,264 @@ class Routes {
   static const String profile = '/profile';
 }
 
-/// App shell dengan bottom navigation.
+// ============================================================
+// MAIN APP ROUTES
+// ============================================================
+
+const _mainAppRoutes = <String>[
+  Routes.home,
+  Routes.transactions,
+  Routes.budget,
+  Routes.reports,
+  Routes.profile,
+];
+
+// ============================================================
+// ROUTER PROVIDER
+// ============================================================
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final refreshNotifier = _RouterRefreshNotifier(ref);
+
+  ref.onDispose(refreshNotifier.dispose);
+
+  return GoRouter(
+    initialLocation: Routes.splash,
+    refreshListenable: refreshNotifier,
+
+    // ========================================================
+    // AUTH GATE / REDIRECT
+    // ========================================================
+
+    redirect: (context, state) {
+      final authAsync = ref.read(authStateProvider);
+      final location = state.matchedLocation;
+
+      // Bootstrap masih berjalan.
+      if (authAsync.isLoading) {
+        return location == Routes.splash ? null : Routes.splash;
+      }
+
+      // Terjadi kesalahan saat memeriksa autentikasi.
+      if (authAsync.hasError) {
+        return location == Routes.splash ? null : Routes.splash;
+      }
+
+      final auth = authAsync.requireValue;
+
+      return switch (auth) {
+      // ----------------------------------------------------
+      // AUTH LOADING
+      // ----------------------------------------------------
+
+        AuthLoading() => Routes.splash,
+
+      // ----------------------------------------------------
+      // BELUM MEMILIKI PROFIL
+      // ----------------------------------------------------
+
+        AuthNeedsOnboarding() => _allowed(
+          location,
+          [
+            Routes.welcome,
+            Routes.createProfile,
+            Routes.pinSetup,
+          ],
+        )
+            ? null
+            : Routes.welcome,
+
+      // ----------------------------------------------------
+      // MEMBUTUHKAN PIN
+      // ----------------------------------------------------
+
+        AuthNeedsPin() => _allowed(
+          location,
+          [
+            Routes.pinUnlock,
+          ],
+        )
+            ? null
+            : Routes.pinUnlock,
+
+      // ----------------------------------------------------
+      // MEMBUTUHKAN WORKSPACE
+      // ----------------------------------------------------
+
+        AuthNeedsWorkspace() => _allowed(
+          location,
+          [
+            Routes.createWorkspace,
+          ],
+        )
+            ? null
+            : Routes.createWorkspace,
+
+      // ----------------------------------------------------
+      // SUDAH TERAUTENTIKASI
+      // ----------------------------------------------------
+
+        AuthReady() => _allowed(location, _mainAppRoutes) ? null : Routes.home,
+      };
+    },
+
+    // ========================================================
+    // ROUTE CONFIGURATION
+    // ========================================================
+
+    routes: [
+      // SPLASH
+      GoRoute(
+        path: Routes.splash,
+        builder: (_, __) => const SplashScreen(),
+      ),
+
+      // WELCOME
+      GoRoute(
+        path: Routes.welcome,
+        builder: (_, __) => const WelcomeScreen(),
+      ),
+
+      // CREATE PROFILE
+      GoRoute(
+        path: Routes.createProfile,
+        builder: (_, __) => const CreateProfileScreen(),
+      ),
+
+      // PIN SETUP
+      GoRoute(
+        path: Routes.pinSetup,
+        builder: (_, state) => PinSetupScreen(
+          displayName: state.uri.queryParameters['name'] ?? '',
+        ),
+      ),
+
+      // PIN UNLOCK
+      GoRoute(
+        path: Routes.pinUnlock,
+        builder: (_, __) => const PinUnlockScreen(),
+      ),
+
+      // CREATE WORKSPACE
+      GoRoute(
+        path: Routes.createWorkspace,
+        builder: (_, __) => const CreateWorkspaceScreen(),
+      ),
+
+      // ======================================================
+      // MAIN APPLICATION
+      // ======================================================
+
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return AppShell(
+            navigationShell: navigationShell,
+          );
+        },
+        branches: [
+          // HOME
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.home,
+                builder: (_, __) => const PlaceholderScreen(
+                  title: 'Home',
+                  icon: Icons.home,
+                ),
+              ),
+            ],
+          ),
+
+          // TRANSACTIONS
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.transactions,
+                builder: (_, __) => const PlaceholderScreen(
+                  title: 'Transaksi',
+                  icon: Icons.receipt_long,
+                ),
+              ),
+            ],
+          ),
+
+          // BUDGET
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.budget,
+                builder: (_, __) => const PlaceholderScreen(
+                  title: 'Anggaran',
+                  icon: Icons.pie_chart,
+                ),
+              ),
+            ],
+          ),
+
+          // REPORTS
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.reports,
+                builder: (_, __) => const PlaceholderScreen(
+                  title: 'Laporan',
+                  icon: Icons.bar_chart,
+                ),
+              ),
+            ],
+          ),
+
+          // PROFILE
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.profile,
+                builder: (_, __) => const ProfileScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+});
+
+// ============================================================
+// ROUTE HELPER
+// ============================================================
+
+bool _allowed(String location, List<String> allowed) {
+  return allowed.contains(location);
+}
+
+// ============================================================
+// RIVERPOD ROUTER REFRESH LISTENER
+// ============================================================
+
+/// Menghubungkan perubahan Auth State dengan GoRouter.
+///
+/// Ketika status autentikasi berubah, GoRouter akan
+/// menjalankan ulang fungsi redirect.
+class _RouterRefreshNotifier extends ChangeNotifier {
+  _RouterRefreshNotifier(Ref ref) {
+    ref.listen(
+      authStateProvider,
+          (_, __) => notifyListeners(),
+    );
+  }
+}
+
+// ============================================================
+// APP SHELL
+// ============================================================
+
 class AppShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
 
-  const AppShell({super.key, required this.navigationShell});
+  const AppShell({
+    super.key,
+    required this.navigationShell,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -128,45 +332,6 @@ class AppShell extends StatelessWidget {
             label: 'Profil',
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Placeholder sementara — akan diganti per fitur di pertemuan berikutnya.
-class PlaceholderScreen extends StatelessWidget {
-  final String title;
-  final IconData icon;
-
-  const PlaceholderScreen({
-    super.key,
-    required this.title,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 64, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Coming soon di pertemuan berikutnya',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-            ),
-          ],
-        ),
       ),
     );
   }
