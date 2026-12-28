@@ -16,6 +16,9 @@ import '../../features/onboarding/presentation/splash_screen.dart';
 import '../../features/profile/presentation/auth_provider.dart';
 import '../../features/profile/presentation/auth_state.dart';
 import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/transactions/presentation/transaction_detail_screen.dart';
+import '../../features/transactions/presentation/transaction_form_screen.dart';
+import '../../features/transactions/presentation/transaction_list_screen.dart';
 import '../../features/workspace/presentation/create_workspace_screen.dart';
 
 // ============================================================
@@ -266,10 +269,22 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: Routes.transactions,
-                builder: (_, __) => const PlaceholderScreen(
-                  title: 'Transaksi',
-                  icon: Icons.receipt_long,
-                ),
+                builder: (_, __) => const TransactionListScreen(),
+                routes: [
+                  // 'new' harus di atas ':id'
+                  GoRoute(
+                    path: 'new',
+                    builder: (_, state) => TransactionFormScreen(
+                      refundFrom: state.uri.queryParameters['refundFrom'],
+                    ),
+                  ),
+                  GoRoute(
+                    path: ':id',
+                    builder: (_, state) => TransactionDetailScreen(
+                      id: state.pathParameters['id']!,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

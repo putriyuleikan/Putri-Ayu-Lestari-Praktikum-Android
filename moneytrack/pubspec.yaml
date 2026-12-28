@@ -13,6 +13,7 @@ dependencies:
 
   # State Management
   flutter_riverpod: ^2.5.1
+
   # Routing
   go_router: ^14.2.0
 
@@ -35,10 +36,13 @@ dependencies:
   # Icons & Fonts
   cupertino_icons: ^1.0.8
   material_ui: ^0.0.1
+  rxdart: 0.27.7
+  shared_preferences: ^2.5.6
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+
   flutter_lints: ^4.0.0
 
   # Code generation

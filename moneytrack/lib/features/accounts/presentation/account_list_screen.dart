@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_router.dart';
-import '../../../core/database/app_database.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../shared/presentation/empty_state.dart';
 import '../domain/account_type.dart';
@@ -14,7 +13,7 @@ class AccountListScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final accountsAsync = ref.watch(accountsProvider);
+    final accountsAsync = ref.watch(accountsWithBalanceProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Akun Keuangan')),
@@ -43,7 +42,7 @@ class AccountListScreen extends ConsumerWidget {
 
           final totalBalance = accounts.fold<int>(
             0,
-                (s, a) => s + a.openingBalance,
+                (s, ab) => s + ab.balance,
           );
 
           return ListView(
@@ -56,9 +55,9 @@ class AccountListScreen extends ConsumerWidget {
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: 8),
-              ...accounts.map((a) => Padding(
+              ...accounts.map((ab) => Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: _AccountCard(account: a),
+                child: _AccountCard(item: ab),
               )),
             ],
           );
@@ -114,11 +113,12 @@ class _TotalBalanceCard extends StatelessWidget {
 }
 
 class _AccountCard extends ConsumerWidget {
-  final Account account;
-  const _AccountCard({required this.account});
+  final AccountWithBalance item;
+  const _AccountCard({required this.item});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final account = item.account;
     final type = AccountType.fromCode(account.type);
     final theme = Theme.of(context);
 
@@ -160,9 +160,10 @@ class _AccountCard extends ConsumerWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                CurrencyFormatter.format(account.openingBalance),
+                CurrencyFormatter.format(item.balance),
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w600,
+                  color: item.balance < 0 ? theme.colorScheme.error : null,
                 ),
               ),
             ],

@@ -1,10 +1,17 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/date_symbol_data_local.dart';
+
 import 'app/app.dart';
 
-void main() {
-  // Wajib dipanggil sebelum akses plugin (path_provider, sqlite, dsb.)
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // ProviderScope = root container Riverpod. Semua provider hidup di dalamnya.
-  runApp(const ProviderScope(child: MoneyTrackApp()));
+
+  await initializeDateFormatting('id_ID', null);
+
+  runApp(
+    const ProviderScope(
+      child: MoneyTrackApp(),
+    ),
+  );
 }
